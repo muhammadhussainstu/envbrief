@@ -9,14 +9,14 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build-linux:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         target:
           - x86_64-unknown-linux-musl
           - aarch64-unknown-linux-musl
-          - x86_64-pc-windows-gnu
     env:
       BINARY_NAME: envbrief
     steps:
@@ -36,18 +36,34 @@ jobs:
         run: cross build --target ${{ matrix.target }} --release
 
       - name: Create archive
-        run: |
-          if [[ "${{ matrix.target }}" == *"windows"* ]]; then
-            zip -j ${{ matrix.target }}.zip target/${{ matrix.target }}/release/$BINARY_NAME.exe
-          else
-            tar -czvf ${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release $BINARY_NAME
-          fi
+        run: tar -czvf ${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release $BINARY_NAME
 
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            *.tar.gz
-            *.zip
+          files: "*.tar.gz"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Create archive
+        shell: pwsh
+        run: Compress-Archive -Path target/release/envbrief.exe -DestinationPath x86_64-pc-windows-msvc.zip
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "*.zip"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
