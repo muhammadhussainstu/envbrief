@@ -16,6 +16,7 @@ jobs:
         target:
           - x86_64-unknown-linux-musl
           - aarch64-unknown-linux-musl
+          - x86_64-pc-windows-gnu
     env:
       BINARY_NAME: envbrief
     steps:
@@ -35,11 +36,18 @@ jobs:
         run: cross build --target ${{ matrix.target }} --release
 
       - name: Create archive
-        run: tar -czvf ${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release $BINARY_NAME
+        run: |
+          if [[ "${{ matrix.target }}" == *"windows"* ]]; then
+            zip -j ${{ matrix.target }}.zip target/${{ matrix.target }}/release/$BINARY_NAME.exe
+          else
+            tar -czvf ${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release $BINARY_NAME
+          fi
 
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
-          files: "*.tar.gz"
+          files: |
+            *.tar.gz
+            *.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
