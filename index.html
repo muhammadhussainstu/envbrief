@@ -1,53 +1,184 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>envbrief: one command for your AI agent</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 24px; line-height: 1.6; color: #222; background: #fff; }
-    h1 { margin-bottom: 0; }
-    .tag { color: #555; margin-top: 4px; }
-    pre { background: #111; color: #eee; padding: 16px; border-radius: 8px; overflow-x: auto; }
-    a.button { display: inline-block; background: #2d6cdf; color: #fff; padding: 10px 18px; border-radius: 6px; text-decoration: none; margin: 4px 4px 4px 0; }
-    @media (prefers-color-scheme: dark) {
-      body { background: #181818; color: #e6e6e6; }
-      .tag { color: #aaa; }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>envbrief: one command for your AI agent</title>
+<meta name="description" content="envbrief is a small command-line tool that tells an AI agent what is installed on your computer, in one short output.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F1F4F2; --surface: #FFFFFF; --ink: #13211F; --muted: #55645F;
+    --line: #D3DCD8; --accent: #0B7A68; --accent-ink: #FFFFFF;
+    --term: #0E1A2B; --term-text: #D5E3F1; --term-dim: #7F93A8; --term-key: #6EE7C8;
+    --sans: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0C1513; --surface: #132220; --ink: #E7F0ED; --muted: #9BAEA8;
+      --line: #223632; --accent: #3DD6B5; --accent-ink: #06201B;
+      --term: #070F1B; --term-text: #D5E3F1; --term-dim: #7F93A8; --term-key: #6EE7C8;
     }
-  </style>
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 1.0625rem; line-height: 1.65; }
+  a { color: var(--accent); }
+  a:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  code { font-family: var(--mono); font-size: 0.92em; background: var(--surface); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header.top { padding: 22px 0; }
+  header.top .wrap { display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-family: var(--mono); font-weight: 500; font-size: 1.05rem; color: var(--ink); text-decoration: none; }
+  header.top a.src { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
+  header.top a.src:hover { color: var(--ink); }
+
+  .hero { display: grid; gap: 40px; padding: 48px 0 72px; align-items: center; }
+  @media (min-width: 900px) { .hero { grid-template-columns: 1fr 1.05fr; gap: 56px; padding: 72px 0 96px; } }
+  h1 { font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1.02; letter-spacing: -0.03em; font-weight: 700; margin: 0 0 20px; }
+  .lede { font-size: 1.2rem; color: var(--muted); max-width: 34em; margin: 0 0 28px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 8px; font-weight: 700; text-decoration: none; font-family: var(--sans); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.ghost { border: 1.5px solid var(--line); color: var(--ink); }
+  .btn.ghost:hover { border-color: var(--ink); }
+
+  .term { background: var(--term); color: var(--term-text); border-radius: 10px; font-family: var(--mono); font-size: 0.92rem; line-height: 1.7; box-shadow: 0 18px 50px -20px rgba(8, 20, 40, 0.55); overflow: hidden; }
+  .term .bar { padding: 10px 18px; color: var(--term-dim); border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.82rem; }
+  .term .body { padding: 18px 20px 22px; overflow-x: auto; }
+  .term .l { white-space: pre; opacity: 0; animation: show 0.01s forwards; animation-delay: calc(var(--i) * 140ms + 300ms); }
+  .term .k { color: var(--term-key); }
+  .term .p { color: var(--term-dim); }
+  @keyframes show { to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .term .l { opacity: 1; animation: none; } html { scroll-behavior: auto; } }
+
+  section.block { border-top: 1px solid var(--line); padding: 64px 0; }
+  h2 { font-size: clamp(1.6rem, 3.4vw, 2.2rem); letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 14px; }
+  .intro { color: var(--muted); max-width: 38em; margin: 0 0 32px; }
+
+  .compare { display: grid; gap: 20px; }
+  @media (min-width: 800px) { .compare { grid-template-columns: 1.2fr 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 22px 24px; }
+  .panel h3 { margin: 0 0 12px; font-size: 1.05rem; }
+  .panel pre { margin: 0; font-family: var(--mono); font-size: 0.9rem; line-height: 1.8; overflow-x: auto; }
+  .panel.win { border-color: var(--accent); border-width: 2px; }
+  .note { color: var(--muted); font-size: 0.92rem; margin-top: 14px; }
+
+  .checks { display: grid; gap: 16px 40px; margin: 0; padding: 0; list-style: none; }
+  @media (min-width: 700px) { .checks { grid-template-columns: 1fr 1fr; } }
+  .checks li { border-left: 3px solid var(--accent); padding-left: 16px; }
+  .checks strong { display: block; }
+  .checks span { color: var(--muted); font-size: 0.97rem; }
+
+  .downloads { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 0.95rem; }
+</style>
 </head>
 <body>
-  <h1>envbrief</h1>
-  <p class="tag">One command that tells your AI agent what is on your computer.</p>
 
-  <h2>The problem</h2>
-  <p>When an AI coding agent starts work, it often runs many commands just to find out what is installed. Every command costs time and tokens.</p>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#">envbrief</a>
+    <a class="src" href="https://github.com/muhammadhussainstu/envbrief">Source on GitHub</a>
+  </div>
+</header>
 
-  <h2>The solution</h2>
-  <p>Run <code>envbrief</code> once. It prints a short summary: your operating system, the developer tools you have, the project type, build and test commands, busy ports and the git status. Tools that are missing are simply left out, so the output stays short.</p>
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1>One command instead of many.</h1>
+        <p class="lede">When an AI agent starts working on your machine, it runs command after command to find out what is there. envbrief answers all of it at once, in a few short lines.</p>
+        <div class="actions">
+          <a class="btn primary" href="#download">Download envbrief</a>
+          <a class="btn ghost" href="https://github.com/muhammadhussainstu/envbrief">View source</a>
+        </div>
+      </div>
 
-<pre>================
-=== envbrief ===
-================
-OS: linux
-Tools: git, cargo, rustc, python3, gcc, make, curl
-Project: Rust
-Build: cargo build
-Test: cargo test
-Busy ports: 53, 631
-Git: 2 changed files</pre>
+      <div class="term" role="img" aria-label="Example output of the envbrief command">
+        <div class="bar">~/my-project</div>
+        <div class="body">
+<div class="l" style="--i:0"><span class="p">$</span> envbrief</div>
+<div class="l" style="--i:1"><span class="k">OS:</span> linux</div>
+<div class="l" style="--i:2"><span class="k">Tools:</span> git, cargo, rustc, python3, gcc, make, curl</div>
+<div class="l" style="--i:3"><span class="k">Project:</span> Rust</div>
+<div class="l" style="--i:4"><span class="k">Build:</span> cargo build</div>
+<div class="l" style="--i:5"><span class="k">Test:</span> cargo test</div>
+<div class="l" style="--i:6"><span class="k">Busy ports:</span> 53, 631</div>
+<div class="l" style="--i:7"><span class="k">Git:</span> 2 changed files</div>
+        </div>
+      </div>
+    </div>
+  </div>
 
-  <p>Want everything? Run <code>envbrief --all</code> to list every command on your system.</p>
+  <section class="block">
+    <div class="wrap">
+      <h2>Your agent asks the same questions every time.</h2>
+      <p class="intro">Which OS is this? Is Python installed? Is there a project here? Each answer is another command, and each command costs time and tokens. envbrief collects the answers for the agent and prints only what exists.</p>
+      <div class="compare">
+        <div class="panel">
+          <h3>Without envbrief, the agent runs</h3>
+<pre>uname -a
+git --version
+python3 --version
+node --version
+ls
+ss -tln</pre>
+        </div>
+        <div class="panel win">
+          <h3>With envbrief, the agent runs</h3>
+<pre>envbrief</pre>
+        </div>
+      </div>
+      <p class="note">This shows the idea, and the exact commands differ between agents. Measured savings are still being tested.</p>
+    </div>
+  </section>
 
-  <h2>Download</h2>
-  <p>
-    <a class="button" href="https://github.com/muhammadhussainstu/envbrief/releases/latest">Linux, ARM and Windows</a>
-  </p>
-  <p>Pick the file for your system: Linux (x86_64 or aarch64) or Windows (.zip).</p>
+  <section class="block">
+    <div class="wrap">
+      <h2>What it reports</h2>
+      <p class="intro">Anything that is missing is left out, so the output stays short.</p>
+      <ul class="checks">
+        <li><strong>Operating system</strong><span>Linux, Windows or macOS.</span></li>
+        <li><strong>Developer tools</strong><span>Git, compilers, Python, Node, Docker and other common tools found on your PATH.</span></li>
+        <li><strong>Project type and commands</strong><span>Detected from files in the current folder, with the usual build and test commands.</span></li>
+        <li><strong>Busy ports</strong><span>Ports that are already in use, so servers do not clash.</span></li>
+        <li><strong>Git status</strong><span>Whether the folder is a repository and how many files have changed.</span></li>
+        <li><strong>Everything else, on request</strong><span>Run <code>envbrief --all</code> to list every command on your system.</span></li>
+      </ul>
+    </div>
+  </section>
 
-  <h2>Price</h2>
-  <p>The basic tool is free and open source. A paid Team version with shared settings is planned.</p>
+  <section class="block" id="download">
+    <div class="wrap">
+      <h2>Download</h2>
+      <p class="intro">Choose the file for your computer. No installer and nothing else to set up.</p>
+      <div class="downloads">
+        <a class="btn primary" href="https://github.com/muhammadhussainstu/envbrief/releases/latest/download/x86_64-unknown-linux-musl.tar.gz">Linux (x86_64)</a>
+        <a class="btn primary" href="https://github.com/muhammadhussainstu/envbrief/releases/latest/download/aarch64-unknown-linux-musl.tar.gz">Linux (ARM, aarch64)</a>
+        <a class="btn primary" href="https://github.com/muhammadhussainstu/envbrief/releases/latest/download/x86_64-pc-windows-msvc.zip">Windows</a>
+      </div>
+      <p class="note">Windows may warn about an app it does not know. Choose More info, then Run anyway. All files are also listed on the <a href="https://github.com/muhammadhussainstu/envbrief/releases/latest">releases page</a>.</p>
+    </div>
+  </section>
 
-  <p><a href="https://github.com/muhammadhussainstu/envbrief">View the source code on GitHub</a></p>
+  <section class="block">
+    <div class="wrap">
+      <h2>Price</h2>
+      <p class="intro">envbrief is free and open source today. A paid Team plan with shared settings for your whole team is planned.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">envbrief by Muhammad Hussain. <a href="https://github.com/muhammadhussainstu/envbrief">GitHub</a></div>
+</footer>
+
 </body>
 </html>
