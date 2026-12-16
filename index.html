@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>envbrief: one command for your AI agent</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 24px; line-height: 1.6; color: #222; background: #fff; }
+    h1 { margin-bottom: 0; }
+    .tag { color: #555; margin-top: 4px; }
+    pre { background: #111; color: #eee; padding: 16px; border-radius: 8px; overflow-x: auto; }
+    a.button { display: inline-block; background: #2d6cdf; color: #fff; padding: 10px 18px; border-radius: 6px; text-decoration: none; margin: 4px 4px 4px 0; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #181818; color: #e6e6e6; }
+      .tag { color: #aaa; }
+    }
+  </style>
+</head>
+<body>
+  <h1>envbrief</h1>
+  <p class="tag">One command that tells your AI agent what is on your computer.</p>
+
+  <h2>The problem</h2>
+  <p>When an AI coding agent starts work, it often runs many commands just to find out what is installed. Every command costs time and tokens.</p>
+
+  <h2>The solution</h2>
+  <p>Run <code>envbrief</code> once. It prints a short summary: your operating system, the developer tools you have, the project type, build and test commands, busy ports and the git status. Tools that are missing are simply left out, so the output stays short.</p>
+
+<pre>================
+=== envbrief ===
+================
+OS: linux
+Tools: git, cargo, rustc, python3, gcc, make, curl
+Project: Rust
+Build: cargo build
+Test: cargo test
+Busy ports: 53, 631
+Git: 2 changed files</pre>
+
+  <p>Want everything? Run <code>envbrief --all</code> to list every command on your system.</p>
+
+  <h2>Download</h2>
+  <p>
+    <a class="button" href="https://github.com/muhammadhussainstu/envbrief/releases/latest">Linux, ARM and Windows</a>
+  </p>
+  <p>Pick the file for your system: Linux (x86_64 or aarch64) or Windows (.zip).</p>
+
+  <h2>Price</h2>
+  <p>The basic tool is free and open source. A paid Team version with shared settings is planned.</p>
+
+  <p><a href="https://github.com/muhammadhussainstu/envbrief">View the source code on GitHub</a></p>
+</body>
+</html>
