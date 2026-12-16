@@ -22,12 +22,22 @@ fn main() {
         return;
     }
 
-    let present: Vec<&str> = TOOLS
+    if let Some(h) = hardware() {
+        println!("Hardware: {}", h);
+    }
+
+    let tools: Vec<String> = TOOLS
         .iter()
         .copied()
         .filter(|t| found.contains(*t))
+        .map(|t| match tool_version(t) {
+            Some(v) => format!("{} {}", t, v),
+            None => t.to_string(),
+        })
         .collect();
-    println!("Tools: {}", present.join(", "));
+    println!("Tools: {}", tools.join(", "));
+
+    println!("Python env: {}", python_env());
 
     let projects = [
         ("Cargo.toml", "Rust", "cargo build", "cargo test"),
@@ -82,6 +92,116 @@ fn commands_in_path() -> BTreeSet<String> {
         }
     }
     found
+}
+
+// Runs "tool --version" and returns the first version-like number, e.g. "2.53.0".
+fn tool_version(tool: &str) -> Option<String> {
+    if tool == "ssh" {
+        return None;
+    }
+    let flag = if tool == "go" { "version" } else { "--version" };
+    let output = if cfg!(windows) {
+        Command::new("cmd").args(["/C", tool, flag]).output()
+    } else {
+        Command::new(tool).arg(flag).output()
+    };
+    let out = output.ok()?;
+    let mut text = String::from_utf8_lossy(&out.stdout).to_string();
+    if text.trim().is_empty() {
+        text = String::from_utf8_lossy(&out.stderr).to_string();
+    }
+    let first = text.lines().next()?;
+    first.split_whitespace().find_map(|tok| {
+        let t = tok.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        let t = t.strip_prefix('v').unwrap_or(t);
+        if t.contains('.') && t.chars().all(|c| c.is_ascii_digit() || c == '.') {
+            Some(t.to_string())
+        } else {
+            None
+        }
+    })
+}
+
+fn gb(bytes: u64) -> u64 {
+    (bytes as f64 / 1_073_741_824.0).round() as u64
+}
+
+fn hardware() -> Option<String> {
+    let mut parts = Vec::new();
+    if let Ok(n) = std::thread::available_parallelism() {
+        parts.push(format!("{} cores", n));
+    }
+    let (ram, disk) = ram_and_disk();
+    if let Some(r) = ram {
+        parts.push(format!("{} GB RAM", gb(r)));
+    }
+    if let Some(d) = disk {
+        parts.push(format!("{} GB free disk", gb(d)));
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join(", "))
+    }
+}
+
+// Returns (total RAM in bytes, free disk space in bytes for the current folder).
+fn ram_and_disk() -> (Option<u64>, Option<u64>) {
+    if cfg!(windows) {
+        let script = "$m=(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; $f=(Get-Location).Drive.Free; \"$m $f\"";
+        if let Ok(o) = Command::new("powershell").args(["-NoProfile", "-Command", script]).output() {
+            let text = String::from_utf8_lossy(&o.stdout).to_string();
+            let nums: Vec<u64> = text.split_whitespace().filter_map(|x| x.parse().ok()).collect();
+            return (nums.first().copied(), nums.get(1).copied());
+        }
+        return (None, None);
+    }
+
+    let ram = if cfg!(target_os = "macos") {
+        Command::new("sysctl")
+            .args(["-n", "hw.memsize"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<u64>().ok())
+    } else {
+        fs::read_to_string("/proc/meminfo").ok().and_then(|t| {
+            t.lines()
+                .find(|l| l.starts_with("MemTotal:"))
+                .and_then(|l| l.split_whitespace().nth(1))
+                .and_then(|n| n.parse::<u64>().ok())
+                .map(|kb| kb * 1024)
+        })
+    };
+
+    let disk = Command::new("df").args(["-Pk", "."]).output().ok().and_then(|o| {
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .nth(1)
+            .and_then(|l| l.split_whitespace().nth(3))
+            .and_then(|n| n.parse::<u64>().ok())
+            .map(|kb| kb * 1024)
+    });
+
+    (ram, disk)
+}
+
+fn python_env() -> String {
+    if let Ok(v) = env::var("VIRTUAL_ENV") {
+        let name = Path::new(&v)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        return format!("venv active ({})", name);
+    }
+    if let Ok(c) = env::var("CONDA_DEFAULT_ENV") {
+        return format!("conda active ({})", c);
+    }
+    for d in [".venv", "venv"] {
+        if Path::new(d).join("pyvenv.cfg").exists() {
+            return format!("{} found, not active", d);
+        }
+    }
+    "none".to_string()
 }
 
 fn busy_ports() -> Vec<u16> {
